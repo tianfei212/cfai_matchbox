@@ -1,11 +1,13 @@
 import React from 'react';
 import { Maximize2 } from 'lucide-react';
 import { PlayerPane, LoadingOverlay } from './PlayerPane';
+import { VideoPlayer } from './VideoPlayer';
 import { AnimatePresence, motion } from 'motion/react';
 import { Version, Annotation, Difference } from '../../types';
 import { cn } from '../../lib/utils';
 import { AnnotationOverlay } from './AnnotationOverlay';
 import { Plus, X, Check } from 'lucide-react';
+import {useT} from '../../i18n/i18n';
 
 interface PlayerAreaProps {
   playerRef: React.RefObject<HTMLDivElement | null>;
@@ -15,6 +17,7 @@ interface PlayerAreaProps {
   loadingState: { active: boolean; progress: number; target: 'A' | 'B' | null };
   isDraggingOver: 'A' | 'B' | null;
   currentTime: number;
+  isPlaying: boolean;
   localSplitFrame: number | null;
   localSplitVersionId: string | null;
   isDraggingHandle: boolean;
@@ -56,6 +59,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
   loadingState,
   isDraggingOver,
   currentTime,
+  isPlaying,
   localSplitFrame,
   localSplitVersionId,
   isDraggingHandle,
@@ -68,6 +72,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
   differences,
   onAddAnnotation
 }) => {
+  const t = useT();
   const [contextMenu, setContextMenu] = React.useState<{ x: number, y: number, visible: boolean, target: 'A' | 'B' | 'DIFF' } | null>(null);
   const [isDrawing, setIsDrawing] = React.useState(false);
   const [drawingTarget, setDrawingTarget] = React.useState<'A' | 'B' | 'DIFF'>('DIFF');
@@ -183,9 +188,10 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
     >
       <div className="w-full h-full relative flex">
         <PlayerPane 
-          title="REFERENCE (A)"
+          title={t('player.reference')}
           versionName={versionA.name}
           thumbnail={versionA.thumbnail}
+          videoUrl={versionA.videoUrl}
           width={`${paneWidths.left}%`}
           isLoading={loadingState.active && loadingState.target === 'A'}
           loadingProgress={loadingState.progress}
@@ -195,11 +201,13 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           onDragLeave={onDragLeave}
           localSplitFrame={localSplitVersionId === versionA.id ? localSplitFrame : null}
           onContextMenu={(e) => handleContextMenu(e, 'A')}
+          isPlaying={isPlaying}
+          currentTime={currentTime}
           {...handlersA}
         >
           {isDrawing && drawingTarget === 'A' && (
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 bg-black/70 border border-white/10 px-3 py-1 rounded-full text-[10px] font-mono text-white pointer-events-none">
-              按住 Shift + 左键拖拽添加标注
+              {t('player.hint.drawAnnotation')}
             </div>
           )}
           {/* Version A Annotations */}
@@ -254,26 +262,24 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           {...handlersDiff}
         >
           <div className="w-full h-full relative">
-            <img 
-              src={versionA.thumbnail} 
-              draggable={false}
-              className={cn(
-                "w-full h-full object-contain absolute inset-0 transition-all duration-75",
-                (localSplitFrame !== null && localSplitVersionId === versionA.id) ? "brightness-125 contrast-110" : ""
-              )}
-              alt="Version A"
-              referrerPolicy="no-referrer"
-            />
-            <img 
-              src={versionB.thumbnail} 
-              draggable={false}
-              className={cn(
-                "w-full h-full object-contain absolute inset-0 opacity-50 mix-blend-difference transition-all duration-75",
-                (localSplitFrame !== null && localSplitVersionId === versionB.id) ? "brightness-125 contrast-110" : ""
-              )}
-              alt="Version B"
-              referrerPolicy="no-referrer"
-            />
+            <div className="absolute inset-0">
+              <VideoPlayer
+                videoUrl={versionA.videoUrl}
+                thumbnail={versionA.thumbnail}
+                isPlaying={isPlaying}
+                currentTime={currentTime}
+                isScrubbing={localSplitFrame !== null && localSplitVersionId === versionA.id}
+              />
+            </div>
+            <div className="absolute inset-0 mix-blend-difference opacity-50">
+              <VideoPlayer
+                videoUrl={versionB.videoUrl}
+                thumbnail={versionB.thumbnail}
+                isPlaying={isPlaying}
+                currentTime={currentTime}
+                isScrubbing={localSplitFrame !== null && localSplitVersionId === versionB.id}
+              />
+            </div>
             {localSplitFrame !== null && (
               <div className="absolute inset-0 bg-yellow-400/10 backdrop-blur-[1px] pointer-events-none" />
             )}
@@ -299,7 +305,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
             )}
           </div>
           <div className="absolute top-4 left-4 bg-matchbox-accent/80 px-2 py-1 rounded text-[10px] font-mono text-white z-20">
-            OVERLAY (DIFF)
+            {t('player.overlay')}
           </div>
 
           {/* HUD Overlay DIFF (Only show global playhead info) */}
@@ -324,7 +330,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
               >
                 <div className="flex flex-col items-center">
                   <div className="w-8 h-8 border-2 border-matchbox-accent border-t-transparent rounded-full animate-spin mb-2" />
-                  <span className="text-[10px] font-mono text-matchbox-accent uppercase tracking-widest">Syncing...</span>
+                  <span className="text-[10px] font-mono text-matchbox-accent uppercase tracking-widest">{t('player.syncing')}</span>
                 </div>
               </motion.div>
             )}
@@ -337,9 +343,10 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
         />
 
         <PlayerPane 
-          title="COMPARISON (B)"
+          title={t('player.comparison')}
           versionName={versionB.name}
           thumbnail={versionB.thumbnail}
+          videoUrl={versionB.videoUrl}
           width={`${paneWidths.right}%`}
           isLoading={loadingState.active && loadingState.target === 'B'}
           loadingProgress={loadingState.progress}
@@ -350,11 +357,13 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           align="right"
           localSplitFrame={localSplitVersionId === versionB.id ? localSplitFrame : null}
           onContextMenu={(e) => handleContextMenu(e, 'B')}
+          isPlaying={isPlaying}
+          currentTime={currentTime}
           {...handlersB}
         >
           {isDrawing && drawingTarget === 'B' && (
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 bg-black/70 border border-white/10 px-3 py-1 rounded-full text-[10px] font-mono text-white pointer-events-none">
-              按住 Shift + 左键拖拽添加标注
+              {t('player.hint.drawAnnotation')}
             </div>
           )}
           {/* Version B Annotations */}
@@ -404,7 +413,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           onClick={onResetLayout}
           className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded text-[10px] font-bold uppercase tracking-tighter"
         >
-          Reset Layout
+          {t('player.resetLayout')}
         </button>
         <div className="w-px h-4 bg-white/20 mx-1" />
         <button 
@@ -413,7 +422,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
             "p-2 rounded-full transition-colors",
             isDrawing ? "bg-yellow-400 text-black" : "hover:bg-white/10 text-matchbox-text-dim"
           )}
-          title="Add Annotation"
+          title={t('player.addAnnotation')}
         >
           <Plus size={16} />
         </button>
@@ -438,7 +447,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
               className="w-full px-4 py-2 text-left text-xs hover:bg-matchbox-accent hover:text-white flex items-center gap-2"
             >
               <Plus size={14} />
-              Add Annotation
+              {t('player.addAnnotation')}
             </button>
           </motion.div>
         )}
@@ -460,12 +469,12 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
             >
               <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
                 <Plus size={16} className="text-yellow-400" />
-                NEW ANNOTATION
+                {t('annotation.new')}
               </h3>
               <input 
                 autoFocus
                 type="text"
-                placeholder="Enter label (e.g. Artifact, Color Shift...)"
+                placeholder={t('annotation.placeholder')}
                 className="w-full bg-black/40 border border-matchbox-border rounded-lg px-4 py-2 text-sm mb-6 focus:outline-none focus:border-matchbox-accent"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
@@ -477,7 +486,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
                   className="px-4 py-2 text-xs font-bold text-matchbox-text-dim hover:text-white flex items-center gap-2"
                 >
                   <X size={14} />
-                  CANCEL
+                  {t('annotation.cancel')}
                 </button>
                 <button 
                   onClick={confirmAnnotation}
@@ -485,7 +494,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
                   className="px-4 py-2 bg-matchbox-accent text-white rounded-lg text-xs font-bold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Check size={14} />
-                  SAVE ANNOTATION
+                  {t('annotation.save')}
                 </button>
               </div>
             </motion.div>

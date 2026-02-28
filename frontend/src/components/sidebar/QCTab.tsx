@@ -1,6 +1,7 @@
 import React from 'react';
 import { Version } from '../../types';
 import { cn } from '../../lib/utils';
+import {useT} from '../../i18n/i18n';
 
 const formatTimecode = (frame: number, fps: number = 24) => {
   const h = Math.floor(frame / (fps * 3600));
@@ -17,6 +18,7 @@ interface QCTabProps {
 }
 
 export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
+  const t = useT();
   const items = React.useMemo(() => {
     return (version.annotations || []).slice().sort((a, b) => a.frame - b.frame);
   }, [version.annotations]);
@@ -24,7 +26,7 @@ export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
   if (items.length === 0) {
     return (
       <div className="text-xs text-matchbox-text-dim">
-        {title} 暂无标注
+        {title} {t('qc.empty')}
       </div>
     );
   }
@@ -36,7 +38,7 @@ export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
           {title}
         </div>
         <div className="text-[10px] font-mono text-matchbox-text-dim">
-          {items.length} items
+          {t('qc.items', {count: items.length})}
         </div>
       </div>
 
@@ -57,7 +59,7 @@ export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
                       : "bg-blue-500/15 text-blue-300 border-blue-400/25"
                   )}
                 >
-                  {ann.type === 'auto' ? 'AI' : 'MANUAL'}
+                  {ann.type === 'auto' ? 'AI' : t('qc.manual')}
                 </span>
                 <span className="text-xs font-medium text-matchbox-text truncate">
                   {ann.label}
@@ -70,7 +72,7 @@ export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
 
             <div className="mt-1 flex items-center justify-between">
               <span className="text-[10px] text-matchbox-text-dim">
-                frame {ann.frame}
+                {t('qc.frame')} {ann.frame}
                 {ann.author ? ` • ${ann.author}` : ''}
               </span>
               <span className="text-[10px] text-matchbox-text-dim font-mono">
@@ -83,4 +85,3 @@ export const QCTab: React.FC<QCTabProps> = ({ title, version, onSeek }) => {
     </div>
   );
 };
-

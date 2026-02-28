@@ -1,6 +1,7 @@
 import React from 'react';
 import { Annotation, Difference } from '../../types';
 import { cn } from '../../lib/utils';
+import {useT} from '../../i18n/i18n';
 
 type AiDiffsItem =
   | { kind: 'diff'; id: string; frame: number; description: string; confidence: number }
@@ -21,6 +22,7 @@ interface AiDiffsTabProps {
 }
 
 export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations, onSeek }) => {
+  const t = useT();
   const items = React.useMemo<AiDiffsItem[]>(() => {
     const diffItems: AiDiffsItem[] = differences.map(d => ({
       kind: 'diff',
@@ -42,7 +44,7 @@ export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations
   if (items.length === 0) {
     return (
       <div className="text-xs text-matchbox-text-dim">
-        暂无 AI DIFFS 或人工标注
+        {t('aiDiffs.empty')}
       </div>
     );
   }
@@ -51,10 +53,10 @@ export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="text-[10px] font-bold uppercase tracking-widest text-matchbox-text-dim">
-          AI DIFFS
+          {t('sidebar.aiDiffs')}
         </div>
         <div className="text-[10px] font-mono text-matchbox-text-dim">
-          {items.length} items
+          {t('qc.items', {count: items.length})}
         </div>
       </div>
 
@@ -78,7 +80,7 @@ export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations
                       : "bg-yellow-400/15 text-yellow-300 border border-yellow-400/25"
                   )}
                 >
-                  {item.kind === 'diff' ? 'AI' : 'MANUAL'}
+                  {item.kind === 'diff' ? 'AI' : t('qc.manual')}
                 </span>
                 <span className="text-xs font-medium text-matchbox-text truncate">
                   {item.kind === 'diff' ? item.description : item.label}
@@ -91,7 +93,7 @@ export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations
 
             <div className="mt-1 flex items-center justify-between">
               <span className="text-[10px] text-matchbox-text-dim">
-                frame {item.frame}
+                {t('qc.frame')} {item.frame}
                 {item.kind === 'manual' && item.author ? ` • ${item.author}` : ''}
               </span>
               {item.kind === 'diff' && (
@@ -106,4 +108,3 @@ export const AiDiffsTab: React.FC<AiDiffsTabProps> = ({ differences, annotations
     </div>
   );
 };
-

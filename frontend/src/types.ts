@@ -5,6 +5,7 @@ export interface Version {
   author: string;
   timestamp: string;
   thumbnail: string;
+  videoUrl?: string;
   description: string;
   timeList: ShotSegment[];
   annotations?: Annotation[];

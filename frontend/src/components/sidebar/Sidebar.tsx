@@ -5,6 +5,7 @@ import { HistoryTab } from './HistoryTab';
 import { AiDiffsTab } from './AiDiffsTab';
 import { QCTab } from './QCTab';
 import { Annotation, Difference, Version } from '../../types';
+import {useT} from '../../i18n/i18n';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   annotations,
   onSeek
 }) => {
+  const t = useT();
   return (
     <>
       <aside 
@@ -54,7 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 activeTab === 'history' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
               )}
             >
-              History
+              {t('sidebar.history')}
             </button>
             <button 
               onClick={() => onTabChange('diffs')}
@@ -63,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 activeTab === 'diffs' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
               )}
             >
-              AI DIFFS
+              {t('sidebar.aiDiffs')}
             </button>
             <button 
               onClick={() => onTabChange('qcA')}
@@ -72,7 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 activeTab === 'qcA' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
               )}
             >
-              QC A
+              {t('sidebar.qcA')}
             </button>
             <button 
               onClick={() => onTabChange('qcB')}
@@ -81,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 activeTab === 'qcB' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
               )}
             >
-              QC B
+              {t('sidebar.qcB')}
             </button>
           </div>
           <button 
@@ -103,9 +105,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ) : activeTab === 'diffs' ? (
             <AiDiffsTab differences={differences} annotations={annotations} onSeek={onSeek} />
           ) : activeTab === 'qcA' ? (
-            <QCTab title="QC A" version={versionA} onSeek={onSeek} />
+            <QCTab title={t('sidebar.qcA')} version={versionA} onSeek={onSeek} />
           ) : (
-            <QCTab title="QC B" version={versionB} onSeek={onSeek} />
+            <QCTab title={t('sidebar.qcB')} version={versionB} onSeek={onSeek} />
           )}
         </div>
       </aside>

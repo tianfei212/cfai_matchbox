@@ -1,37 +1,44 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../../lib/utils';
+import {useT} from '../../i18n/i18n';
+import { VideoPlayer } from './VideoPlayer';
 
 interface LoadingOverlayProps {
   progress: number;
   label?: string;
 }
 
-export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ progress, label = "Loading Media..." }) => (
-  <motion.div 
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center"
-  >
-    <div className="w-48 h-1 bg-matchbox-border rounded-full overflow-hidden mb-4">
-      <motion.div 
-        className="h-full bg-matchbox-accent"
-        initial={{ width: 0 }}
-        animate={{ width: `${progress}%` }}
-      />
-    </div>
-    <span className="text-2xl font-mono font-bold text-matchbox-accent">
-      {Math.round(progress)}%
-    </span>
-    <span className="text-[10px] font-mono text-matchbox-text-dim mt-2 uppercase tracking-widest">{label}</span>
-  </motion.div>
-);
+export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ progress, label }) => {
+  const t = useT();
+  const resolvedLabel = label ?? t('player.loadingMedia');
+  return (
+    <motion.div 
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center"
+    >
+      <div className="w-48 h-1 bg-matchbox-border rounded-full overflow-hidden mb-4">
+        <motion.div 
+          className="h-full bg-matchbox-accent"
+          initial={{ width: 0 }}
+          animate={{ width: `${progress}%` }}
+        />
+      </div>
+      <span className="text-2xl font-mono font-bold text-matchbox-accent">
+        {Math.round(progress)}%
+      </span>
+      <span className="text-[10px] font-mono text-matchbox-text-dim mt-2 uppercase tracking-widest">{resolvedLabel}</span>
+    </motion.div>
+  );
+};
 
 interface PlayerPaneProps {
   title: string;
   versionName: string;
   thumbnail: string;
+  videoUrl?: string;
   width: string;
   isLoading: boolean;
   loadingProgress: number;
@@ -46,12 +53,15 @@ interface PlayerPaneProps {
   onMouseMove?: (e: React.MouseEvent) => void;
   onMouseUp?: (e: React.MouseEvent) => void;
   children?: React.ReactNode;
+  isPlaying?: boolean;
+  currentTime?: number;
 }
 
 export const PlayerPane: React.FC<PlayerPaneProps> = ({
   title,
   versionName,
   thumbnail,
+  videoUrl,
   width,
   isLoading,
   loadingProgress,
@@ -65,7 +75,9 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
   onMouseDown,
   onMouseMove,
   onMouseUp,
-  children
+  children,
+  isPlaying = false,
+  currentTime = 0
 }) => {
   // Simulate frame change by adding a blur or brightness shift when dragging handle
   // In a real app, this would be a video.seek() call
@@ -89,15 +101,12 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
       onMouseUp={onMouseUp}
     >
       <div className="w-full h-full relative">
-        <img 
-          src={thumbnail} 
-          draggable={false}
-          className={cn(
-            "w-full h-full object-contain transition-all duration-75 select-none",
-            isScrubbing ? "brightness-125 contrast-110" : ""
-          )}
-          alt={title}
-          referrerPolicy="no-referrer"
+        <VideoPlayer
+          videoUrl={videoUrl}
+          thumbnail={thumbnail}
+          isPlaying={isPlaying}
+          currentTime={currentTime}
+          isScrubbing={isScrubbing}
         />
         {isScrubbing && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

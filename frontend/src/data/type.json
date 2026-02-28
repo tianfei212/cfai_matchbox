@@ -72,6 +72,8 @@
       "author": "John Doe",
       "timestamp": "2024-03-20 14:30",
       "thumbnail": "https://picsum.photos/seed/v4/320/180",
+      "videoUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+      "videoFile": "v-100.mp4",
       "description": "Updated lighting and color grading on the character face.",
       "timeList": [
         {
@@ -146,6 +148,8 @@
       "author": "Jane Smith",
       "timestamp": "2024-03-19 10:15",
       "thumbnail": "https://picsum.photos/seed/v3/320/180",
+      "videoUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+      "videoFile": "v-101.mp4",
       "description": "Initial lighting pass. Shadows are too dark.",
       "timeList": [
         {
@@ -191,6 +195,8 @@
       "author": "John Doe",
       "timestamp": "2024-03-18 16:45",
       "thumbnail": "https://picsum.photos/seed/v2/320/180",
+      "videoUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+      "videoFile": "v-102.mp4",
       "description": "Animation pass completed. Ready for lighting.",
       "timeList": [
         {
@@ -214,6 +220,7 @@
       "author": "Jane Smith",
       "timestamp": "2024-03-17 09:00",
       "thumbnail": "https://picsum.photos/seed/v1/320/180",
+      "videoUrl": "http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
       "description": "Blocking pass.",
       "timeList": [
         {
