@@ -84,6 +84,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
 
   const handleContextMenu = (e: React.MouseEvent, target: 'A' | 'B' | 'DIFF') => {
     e.preventDefault();
+    e.stopPropagation();
     setContextMenu({ x: e.clientX, y: e.clientY, visible: true, target });
   };
 
@@ -94,37 +95,54 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
     setDrawingRect(null);
   };
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!isDrawing) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setDrawStart({ x, y });
-    setDrawingRect({ x, y, width: 0, height: 0 });
-  };
+  const createMouseHandlers = (target: 'A' | 'B' | 'DIFF') => ({
+    onMouseDown: (e: React.MouseEvent) => {
+      if (!isDrawing) return;
+      if (drawingTarget !== target) return;
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDrawing || !drawStart) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const currentX = ((e.clientX - rect.left) / rect.width) * 100;
-    const currentY = ((e.clientY - rect.top) / rect.height) * 100;
+      if (!e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      setDrawStart({ x, y });
+      setDrawingRect({ x, y, width: 0, height: 0 });
+    },
+    onMouseMove: (e: React.MouseEvent) => {
+      if (!isDrawing || !drawStart) return;
+      if (drawingTarget !== target) return;
 
-    const x = Math.min(drawStart.x, currentX);
-    const y = Math.min(drawStart.y, currentY);
-    const width = Math.abs(currentX - drawStart.x);
-    const height = Math.abs(currentY - drawStart.y);
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const currentX = ((e.clientX - rect.left) / rect.width) * 100;
+      const currentY = ((e.clientY - rect.top) / rect.height) * 100;
 
-    setDrawingRect({ x, y, width, height });
-  };
+      const x = Math.min(drawStart.x, currentX);
+      const y = Math.min(drawStart.y, currentY);
+      const width = Math.abs(currentX - drawStart.x);
+      const height = Math.abs(currentY - drawStart.y);
 
-  const handleMouseUp = () => {
-    if (!isDrawing || !drawingRect) return;
-    if (drawingRect.width > 1 && drawingRect.height > 1) {
-      setShowLabelInput(true);
+      setDrawingRect({ x, y, width, height });
+    },
+    onMouseUp: (e: React.MouseEvent) => {
+      if (!isDrawing || !drawingRect || !drawStart) return;
+      if (drawingTarget !== target) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      if (drawingRect.width > 1 && drawingRect.height > 1) {
+        setShowLabelInput(true);
+      }
+      setIsDrawing(false);
+      setDrawStart(null);
     }
-    setIsDrawing(false);
-    setDrawStart(null);
-  };
+  });
+
+  const handlersA = createMouseHandlers('A');
+  const handlersB = createMouseHandlers('B');
+  const handlersDiff = createMouseHandlers('DIFF');
 
   const confirmAnnotation = () => {
     if (drawingRect && newLabel) {
@@ -177,10 +195,13 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           onDragLeave={onDragLeave}
           localSplitFrame={localSplitVersionId === versionA.id ? localSplitFrame : null}
           onContextMenu={(e) => handleContextMenu(e, 'A')}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
+          {...handlersA}
         >
+          {isDrawing && drawingTarget === 'A' && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 bg-black/70 border border-white/10 px-3 py-1 rounded-full text-[10px] font-mono text-white pointer-events-none">
+              按住 Shift + 左键拖拽添加标注
+            </div>
+          )}
           {/* Version A Annotations */}
           <AnnotationOverlay 
             annotations={versionA.annotations || []}
@@ -230,13 +251,12 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
         <div 
           className="relative border-r border-matchbox-border bg-black flex items-center justify-center overflow-hidden"
           style={{ width: `${paneWidths.middle}%` }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
+          {...handlersDiff}
         >
           <div className="w-full h-full relative">
             <img 
               src={versionA.thumbnail} 
+              draggable={false}
               className={cn(
                 "w-full h-full object-contain absolute inset-0 transition-all duration-75",
                 (localSplitFrame !== null && localSplitVersionId === versionA.id) ? "brightness-125 contrast-110" : ""
@@ -246,6 +266,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
             />
             <img 
               src={versionB.thumbnail} 
+              draggable={false}
               className={cn(
                 "w-full h-full object-contain absolute inset-0 opacity-50 mix-blend-difference transition-all duration-75",
                 (localSplitFrame !== null && localSplitVersionId === versionB.id) ? "brightness-125 contrast-110" : ""
@@ -329,10 +350,13 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           align="right"
           localSplitFrame={localSplitVersionId === versionB.id ? localSplitFrame : null}
           onContextMenu={(e) => handleContextMenu(e, 'B')}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
+          {...handlersB}
         >
+          {isDrawing && drawingTarget === 'B' && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 bg-black/70 border border-white/10 px-3 py-1 rounded-full text-[10px] font-mono text-white pointer-events-none">
+              按住 Shift + 左键拖拽添加标注
+            </div>
+          )}
           {/* Version B Annotations */}
           <AnnotationOverlay 
             annotations={versionB.annotations || []}

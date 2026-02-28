@@ -91,8 +91,9 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
       <div className="w-full h-full relative">
         <img 
           src={thumbnail} 
+          draggable={false}
           className={cn(
-            "w-full h-full object-contain transition-all duration-75",
+            "w-full h-full object-contain transition-all duration-75 select-none",
             isScrubbing ? "brightness-125 contrast-110" : ""
           )}
           alt={title}
