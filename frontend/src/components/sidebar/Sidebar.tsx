@@ -2,18 +2,24 @@ import React from 'react';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { HistoryTab } from './HistoryTab';
-import { CommentsTab } from './CommentsTab';
-import { Version } from '../../types';
+import { AiDiffsTab } from './AiDiffsTab';
+import { QCTab } from './QCTab';
+import { Annotation, Difference, Version } from '../../types';
 
 interface SidebarProps {
   isOpen: boolean;
   onToggle: () => void;
-  activeTab: 'history' | 'comments';
-  onTabChange: (tab: 'history' | 'comments') => void;
+  activeTab: 'history' | 'diffs' | 'qcA' | 'qcB';
+  onTabChange: (tab: 'history' | 'diffs' | 'qcA' | 'qcB') => void;
   versions: Version[];
   activeVersionAId: string;
   onSelectA: (v: Version) => void;
   onSelectB: (v: Version) => void;
+  versionA: Version;
+  versionB: Version;
+  differences: Difference[];
+  annotations: Annotation[];
+  onSeek: (frame: number) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -24,7 +30,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   versions,
   activeVersionAId,
   onSelectA,
-  onSelectB
+  onSelectB,
+  versionA,
+  versionB,
+  differences,
+  annotations,
+  onSeek
 }) => {
   return (
     <>
@@ -35,7 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       >
         <div className="h-12 border-b border-matchbox-border flex items-center px-4 justify-between shrink-0">
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <button 
               onClick={() => onTabChange('history')}
               className={cn(
@@ -46,13 +57,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               History
             </button>
             <button 
-              onClick={() => onTabChange('comments')}
+              onClick={() => onTabChange('diffs')}
               className={cn(
                 "text-xs font-bold uppercase tracking-widest transition-colors pb-4 mt-4 border-b-2",
-                activeTab === 'comments' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
+                activeTab === 'diffs' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
               )}
             >
-              Comments
+              AI DIFFS
+            </button>
+            <button 
+              onClick={() => onTabChange('qcA')}
+              className={cn(
+                "text-xs font-bold uppercase tracking-widest transition-colors pb-4 mt-4 border-b-2",
+                activeTab === 'qcA' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
+              )}
+            >
+              QC A
+            </button>
+            <button 
+              onClick={() => onTabChange('qcB')}
+              className={cn(
+                "text-xs font-bold uppercase tracking-widest transition-colors pb-4 mt-4 border-b-2",
+                activeTab === 'qcB' ? "text-matchbox-accent border-matchbox-accent" : "text-matchbox-text-dim border-transparent hover:text-matchbox-text"
+              )}
+            >
+              QC B
             </button>
           </div>
           <button 
@@ -71,8 +100,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onSelectA={onSelectA}
               onSelectB={onSelectB}
             />
+          ) : activeTab === 'diffs' ? (
+            <AiDiffsTab differences={differences} annotations={annotations} onSeek={onSeek} />
+          ) : activeTab === 'qcA' ? (
+            <QCTab title="QC A" version={versionA} onSeek={onSeek} />
           ) : (
-            <CommentsTab />
+            <QCTab title="QC B" version={versionB} onSeek={onSeek} />
           )}
         </div>
       </aside>

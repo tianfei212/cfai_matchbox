@@ -15,7 +15,7 @@ export default function App() {
   const [versionA, setVersionA] = useState<Version | null>(null);
   const [versionB, setVersionB] = useState<Version | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<'history' | 'comments'>('history');
+  const [activeTab, setActiveTab] = useState<'history' | 'diffs' | 'qcA' | 'qcB'>('history');
   const [isDraggingOver, setIsDraggingOver] = useState<'A' | 'B' | null>(null);
   const [loadingState, setLoadingState] = useState<{ active: boolean; progress: number; target: 'A' | 'B' | null }>({
     active: false,
@@ -240,6 +240,11 @@ export default function App() {
           activeVersionAId={versionA.id}
           onSelectA={(v) => simulateLoading(v, 'A')}
           onSelectB={(v) => simulateLoading(v, 'B')}
+          versionA={versionA}
+          versionB={versionB}
+          differences={differences}
+          annotations={annotations}
+          onSeek={setCurrentTime}
         />
       </div>
 
