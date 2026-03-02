@@ -16,6 +16,7 @@ interface PlayerAreaProps {
     };
     isDraggingOver: 'A' | 'B' | null;
     currentTime: number;
+    isPlaying: boolean;
     localSplitFrame: number | null;
     localSplitVersionId: string | null;
     isDraggingHandle: boolean;

@@ -23,6 +23,8 @@ interface PlayerPaneProps {
     onMouseMove?: (e: React.MouseEvent) => void;
     onMouseUp?: (e: React.MouseEvent) => void;
     children?: React.ReactNode;
+    isPlaying?: boolean;
+    currentTime?: number;
 }
 export declare const PlayerPane: React.FC<PlayerPaneProps>;
 export {};
