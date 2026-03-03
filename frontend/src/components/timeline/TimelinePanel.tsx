@@ -292,10 +292,6 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
       <div className="h-8 border-b border-matchbox-border flex items-center px-4 justify-between">
         <div className="flex items-center gap-4">
           <span className="text-[10px] font-bold uppercase tracking-widest text-matchbox-text-dim">Timeline</span>
-          <div className="flex items-center gap-2">
-            <button className="text-[10px] px-2 py-0.5 rounded bg-matchbox-accent/20 text-matchbox-accent border border-matchbox-accent/30">{versionA.name}</button>
-            <button className="text-[10px] px-2 py-0.5 rounded hover:bg-white/5 text-matchbox-text-dim border border-transparent">{versionB.name}</button>
-          </div>
         </div>
         <div className="flex items-center gap-2">
           <button 
