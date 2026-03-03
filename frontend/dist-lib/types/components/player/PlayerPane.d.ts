@@ -10,6 +10,7 @@ interface PlayerPaneProps {
     thumbnail: string;
     videoUrl?: string;
     width: string;
+    borderColor?: string;
     isLoading: boolean;
     loadingProgress: number;
     isDraggingOver: boolean;

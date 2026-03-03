@@ -15,6 +15,15 @@ type RuntimeConfig = {
   videoDir?: string;
 };
 
+type CompareJob = {
+  id: string;
+  createdAt: number;
+  startedAt: number;
+  durationMs: number;
+};
+
+const compareJobs = new Map<string, CompareJob>();
+
 function parseArgs(argv: string[]) {
   const out: Record<string, string> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -193,6 +202,32 @@ async function startServer() {
       console.error("[Server] Error during PUT:", error);
       res.status(500).json({ error: "Failed to update data" });
     }
+  });
+
+  app.post("/api/compare/start", async (req, res) => {
+    const durationMs = 10_000;
+    const id = `job_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    const now = Date.now();
+    const job: CompareJob = { id, createdAt: now, startedAt: now, durationMs };
+    compareJobs.set(id, job);
+    res.json({ jobId: id, durationMs });
+  });
+
+  app.get("/api/compare/progress", async (req, res) => {
+    const jobId = String(req.query.jobId ?? "");
+    const job = compareJobs.get(jobId);
+    if (!job) {
+      res.status(404).json({ error: "Job not found" });
+      return;
+    }
+    const now = Date.now();
+    const elapsed = Math.max(0, now - job.startedAt);
+    const progress = Math.max(0, Math.min(100, (elapsed / job.durationMs) * 100));
+    const status = progress >= 100 ? "done" : "running";
+    if (status === "done" && now - job.createdAt > 60_000) {
+      compareJobs.delete(jobId);
+    }
+    res.json({ jobId, status, progress });
   });
 
   // Vite middleware for development

@@ -1,13 +1,16 @@
 import React from 'react';
-import { Search, Settings, User } from 'lucide-react';
+import {ArrowLeft, FileText, Settings, User} from 'lucide-react';
 import {useT} from '../../i18n/i18n';
 
 interface HeaderProps {
   projectCode: string;
   shotCode: string;
+  view?: 'review' | 'report';
+  onOpenReport?: () => void;
+  onBackToReview?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ projectCode, shotCode }) => {
+export const Header: React.FC<HeaderProps> = ({projectCode, shotCode, view = 'review', onOpenReport, onBackToReview}) => {
   const t = useT();
   return (
     <header className="h-14 border-b border-matchbox-border flex items-center justify-between px-4 bg-matchbox-panel shrink-0">
@@ -28,14 +31,25 @@ export const Header: React.FC<HeaderProps> = ({ projectCode, shotCode }) => {
       </div>
       
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 bg-black/20 px-3 py-1 rounded border border-matchbox-border">
-          <Search size={14} className="text-matchbox-text-dim" />
-          <input 
-            type="text" 
-            placeholder={t('header.searchPlaceholder')}
-            className="bg-transparent border-none outline-none text-xs w-32 focus:w-48 transition-all"
-          />
-        </div>
+        {view === 'report' ? (
+          <button
+            type="button"
+            onClick={onBackToReview}
+            className="inline-flex items-center gap-2 bg-black/20 px-3 py-2 rounded border border-matchbox-border hover:bg-white/5 transition-colors text-xs font-medium"
+          >
+            <ArrowLeft size={14} className="text-matchbox-text-dim" />
+            {t('header.backToReview')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="inline-flex items-center gap-2 bg-black/20 px-3 py-2 rounded border border-matchbox-border hover:bg-white/5 transition-colors text-xs font-medium"
+          >
+            <FileText size={14} className="text-matchbox-text-dim" />
+            {t('header.reportExport')}
+          </button>
+        )}
         <button className="p-2 hover:bg-white/5 rounded transition-colors">
           <Settings size={18} className="text-matchbox-text-dim" />
         </button>

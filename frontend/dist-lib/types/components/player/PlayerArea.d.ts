@@ -4,6 +4,11 @@ interface PlayerAreaProps {
     playerRef: React.RefObject<HTMLDivElement | null>;
     versionA: Version;
     versionB: Version;
+    borderColors: {
+        a: string;
+        b: string;
+        c: string;
+    };
     paneWidths: {
         left: number;
         middle: number;

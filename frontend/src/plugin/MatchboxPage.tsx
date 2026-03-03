@@ -5,12 +5,18 @@ import {PlayerArea} from '../components/player/PlayerArea';
 import {PlaybackControls} from '../components/player/PlaybackControls';
 import {Sidebar} from '../components/sidebar/Sidebar';
 import {TimelinePanel} from '../components/timeline/TimelinePanel';
+import {ReportExportPage} from '../components/report/ReportExportPage';
 import {usePlayback} from '../hooks/usePlayback';
 import {useResizablePanes} from '../hooks/useResizablePanes';
 import {saveAnnotation, fetchDifferences} from '../services/overlayService';
 import type {Annotation, Difference, Shot, Version} from '../types';
 import {I18nProvider, type Dictionary, type Language, useT} from '../i18n/i18n';
-import {getMatchboxRuntimeConfig, subscribeMatchboxRuntimeConfig, type MatchboxRuntimeConfig} from '../services/runtimeConfig';
+import {
+  getMatchboxRuntimeConfig,
+  subscribeMatchboxRuntimeConfig,
+  type MatchboxPlayerBorderColors,
+  type MatchboxRuntimeConfig,
+} from '../services/runtimeConfig';
 
 export type MatchboxPageProps = {
   apiBaseUrl?: string;
@@ -23,6 +29,7 @@ export type MatchboxPageProps = {
   i18nJson?: unknown;
   i18nModuleName?: string;
   i18nResources?: Partial<Record<Language, Dictionary>>;
+  playerBorderColors?: MatchboxPlayerBorderColors;
   useRuntimeConfig?: boolean;
 };
 
@@ -39,6 +46,7 @@ function MatchboxPageInner({
   totalFrames,
   fetchShot,
   persistVersionUpdate,
+  playerBorderColors,
 }: {
   apiBaseUrl: string;
   initialShot: Shot | null;
@@ -46,6 +54,7 @@ function MatchboxPageInner({
   totalFrames: number;
   fetchShot?: () => Promise<Shot>;
   persistVersionUpdate?: (versionId: string, updates: Partial<Version>) => Promise<void> | void;
+  playerBorderColors: Required<MatchboxPlayerBorderColors>;
 }) {
   const t = useT();
   const [activeShot, setActiveShot] = useState<Shot | null>(initialShot);
@@ -59,16 +68,35 @@ function MatchboxPageInner({
     progress: 0,
     target: null,
   });
+  const [isBlockingProgress, setIsBlockingProgress] = useState(false);
   const [localSplitFrame, setLocalSplitFrame] = useState<number | null>(null);
   const [localSplitVersionId, setLocalSplitVersionId] = useState<string | null>(null);
   const [isDraggingHandle, setIsDraggingHandle] = useState(false);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [differences, setDifferences] = useState<Difference[]>(initialShot?.differences ?? []);
   const [zoom, setZoom] = useState(100);
+  const [view, setView] = useState<'review' | 'report'>('review');
 
   const playerRef = useRef<HTMLDivElement>(null);
+  const compareIntervalRef = useRef<number | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
   const {isPlaying, currentTime, setCurrentTime, togglePlay} = usePlayback(totalFrames);
   const {paneWidths, setPaneWidths, setIsDraggingDivider} = useResizablePanes(playerRef);
+
+  const stopComparePolling = () => {
+    if (compareIntervalRef.current !== null) {
+      window.clearInterval(compareIntervalRef.current);
+      compareIntervalRef.current = null;
+    }
+    if (compareAbortRef.current) {
+      compareAbortRef.current.abort();
+      compareAbortRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => stopComparePolling();
+  }, []);
 
   useEffect(() => {
     if (initialShot) {
@@ -129,9 +157,84 @@ function MatchboxPageInner({
     }
   };
 
-  const simulateLoading = (version: Version, target: 'A' | 'B') => {
+  const runBlockingCompare = async (target: 'A' | 'B', payload: unknown, onDone: () => void) => {
+    stopComparePolling();
+    setIsDraggingOver(null);
+    setIsBlockingProgress(true);
+    setLoadingState({active: true, progress: 0, target});
+
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+
+    let jobId = '';
+    try {
+      const startRes = await fetch(withApiBase(apiBaseUrl, '/api/compare/start'), {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      if (!startRes.ok) throw new Error(`POST /api/compare/start failed: ${startRes.status}`);
+      const startJson = (await startRes.json()) as {jobId?: string};
+      jobId = String(startJson.jobId ?? '');
+      if (!jobId) throw new Error('Missing jobId');
+    } catch {
+      jobId = `local_${Date.now()}`;
+    }
+
+    const startedAt = Date.now();
+    let inFlight = false;
+    compareIntervalRef.current = window.setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        let progress = 0;
+        let status: 'running' | 'done' = 'running';
+
+        if (jobId.startsWith('local_')) {
+          progress = Math.max(0, Math.min(100, ((Date.now() - startedAt) / 10_000) * 100));
+          status = progress >= 100 ? 'done' : 'running';
+        } else {
+          const progressRes = await fetch(
+            withApiBase(apiBaseUrl, `/api/compare/progress?jobId=${encodeURIComponent(jobId)}`),
+            {signal: controller.signal}
+          );
+          if (!progressRes.ok) throw new Error(`GET /api/compare/progress failed: ${progressRes.status}`);
+          const progressJson = (await progressRes.json()) as {progress?: number; status?: string};
+          progress = Number(progressJson.progress ?? 0);
+          status = progressJson.status === 'done' ? 'done' : 'running';
+        }
+
+        if (!Number.isFinite(progress)) progress = 0;
+        progress = Math.max(0, Math.min(100, progress));
+        setLoadingState((prev) => ({...prev, active: true, progress}));
+
+        if (status === 'done' || progress >= 100) {
+          stopComparePolling();
+          setLoadingState({active: false, progress: 100, target: null});
+          setIsBlockingProgress(false);
+          onDone();
+        }
+      } catch {
+        stopComparePolling();
+        setLoadingState({active: false, progress: 0, target: null});
+        setIsBlockingProgress(false);
+      } finally {
+        inFlight = false;
+      }
+    }, 400);
+  };
+
+  const simulateLoading = (version: Version, target: 'A' | 'B', options?: {blockUI?: boolean}) => {
     setIsDraggingOver(null);
     setLoadingState({active: true, progress: 0, target});
+    if (options?.blockUI) {
+      runBlockingCompare(target, { target, versionId: version.id }, () => {
+        if (target === 'A') setVersionA(version);
+        else setVersionB(version);
+      });
+      return;
+    }
     let progress = 0;
     const interval = setInterval(() => {
       progress += Math.random() * 15;
@@ -140,6 +243,7 @@ function MatchboxPageInner({
         setLoadingState({active: false, progress: 100, target: null});
         if (target === 'A') setVersionA(version);
         else setVersionB(version);
+        setIsBlockingProgress(false);
         clearInterval(interval);
       } else {
         setLoadingState((prev) => ({...prev, progress}));
@@ -150,10 +254,16 @@ function MatchboxPageInner({
   const handleDrop = (e: React.DragEvent, target: 'A' | 'B') => {
     e.preventDefault();
     setIsDraggingOver(null);
+    const segmentData = e.dataTransfer.getData('segment');
+    if (segmentData) {
+      const segment = JSON.parse(segmentData) as {versionId: string; segmentId: string; startFrame: number; endFrame: number};
+      runBlockingCompare(target, { target, segment }, () => {});
+      return;
+    }
     const versionData = e.dataTransfer.getData('version');
     if (versionData) {
       const version = JSON.parse(versionData) as Version;
-      simulateLoading(version, target);
+      simulateLoading(version, target, target === 'B' ? {blockUI: true} : undefined);
     }
   };
 
@@ -210,81 +320,116 @@ function MatchboxPageInner({
 
   return (
     <div className="flex flex-col h-screen bg-matchbox-bg text-matchbox-text overflow-hidden relative">
-      <Header projectCode={projectCode} shotCode={activeShot.code} />
+      <Header
+        projectCode={projectCode}
+        shotCode={activeShot.code}
+        view={view}
+        onOpenReport={() => setView('report')}
+        onBackToReview={() => setView('review')}
+      />
 
-      <div className="flex flex-1 overflow-hidden">
-        <main className="flex-1 flex flex-col min-w-0 relative">
-          <PlayerArea
-            playerRef={playerRef}
+      {view === 'report' ? (
+        <div className="flex flex-1 overflow-hidden">
+          <ReportExportPage
+            projectCode={projectCode}
+            shotCode={activeShot.code}
+            differences={differences}
             versionA={versionA}
             versionB={versionB}
-            paneWidths={paneWidths}
-            loadingState={loadingState}
-            isDraggingOver={isDraggingOver}
-            currentTime={currentTime}
-            isPlaying={isPlaying}
-            localSplitFrame={localSplitFrame}
-            localSplitVersionId={localSplitVersionId}
-            isDraggingHandle={isDraggingHandle}
-            annotations={annotations}
-            differences={differences}
-            onAddAnnotation={handleAddAnnotation}
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDividerMouseDown={setIsDraggingDivider}
-            onResetLayout={() => setPaneWidths({left: 33.33, middle: 33.34, right: 33.33})}
           />
+        </div>
+      ) : (
+        <div className="flex flex-1 overflow-hidden">
+          <main className="flex-1 flex flex-col min-w-0 relative">
+            <PlayerArea
+              playerRef={playerRef}
+              versionA={versionA}
+              versionB={versionB}
+              borderColors={playerBorderColors}
+              paneWidths={paneWidths}
+              loadingState={loadingState}
+              isDraggingOver={isDraggingOver}
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+              localSplitFrame={localSplitFrame}
+              localSplitVersionId={localSplitVersionId}
+              isDraggingHandle={isDraggingHandle}
+              annotations={annotations}
+              differences={differences}
+              onAddAnnotation={handleAddAnnotation}
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDividerMouseDown={setIsDraggingDivider}
+              onResetLayout={() => setPaneWidths({left: 33.33, middle: 33.34, right: 33.33})}
+            />
 
-          <PlaybackControls
-            isPlaying={isPlaying}
-            currentTime={currentTime}
-            totalFrames={totalFrames}
-            onTogglePlay={togglePlay}
+            <PlaybackControls
+              isPlaying={isPlaying}
+              currentTime={currentTime}
+              totalFrames={totalFrames}
+              onTogglePlay={togglePlay}
+              onSeek={setCurrentTime}
+            />
+
+            <TimelinePanel
+              versionA={versionA}
+              versionB={versionB}
+              shotCode={activeShot.code}
+              currentTime={currentTime}
+              setCurrentTime={setCurrentTime}
+              totalFrames={totalFrames}
+              isLoading={loadingState.active}
+              localSplitFrame={localSplitFrame}
+              setLocalSplitFrame={setLocalSplitFrame}
+              localSplitVersionId={localSplitVersionId}
+              setLocalSplitVersionId={setLocalSplitVersionId}
+              isDraggingHandle={isDraggingHandle}
+              setIsDraggingHandle={setIsDraggingHandle}
+              onTogglePlay={togglePlay}
+              onUpdateVersion={handleUpdateVersion}
+              differences={differences}
+              annotations={annotations}
+              zoom={zoom}
+              setZoom={setZoom}
+            />
+          </main>
+
+          <Sidebar
+            isOpen={sidebarOpen}
+            onToggle={() => setSidebarOpen(!sidebarOpen)}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            versions={activeShot.versions}
+            activeVersionAId={versionA.id}
+            onSelectA={(v) => simulateLoading(v, 'A')}
+            onSelectB={(v) => simulateLoading(v, 'B')}
+            versionA={versionA}
+            versionB={versionB}
+            differences={differences}
+            annotations={annotations}
             onSeek={setCurrentTime}
           />
-
-          <TimelinePanel
-            versionA={versionA}
-            versionB={versionB}
-            shotCode={activeShot.code}
-            currentTime={currentTime}
-            setCurrentTime={setCurrentTime}
-            totalFrames={totalFrames}
-            isLoading={loadingState.active}
-            localSplitFrame={localSplitFrame}
-            setLocalSplitFrame={setLocalSplitFrame}
-            localSplitVersionId={localSplitVersionId}
-            setLocalSplitVersionId={setLocalSplitVersionId}
-            isDraggingHandle={isDraggingHandle}
-            setIsDraggingHandle={setIsDraggingHandle}
-            onTogglePlay={togglePlay}
-            onUpdateVersion={handleUpdateVersion}
-            differences={differences}
-            annotations={annotations}
-            zoom={zoom}
-            setZoom={setZoom}
-          />
-        </main>
-
-        <Sidebar
-          isOpen={sidebarOpen}
-          onToggle={() => setSidebarOpen(!sidebarOpen)}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          versions={activeShot.versions}
-          activeVersionAId={versionA.id}
-          onSelectA={(v) => simulateLoading(v, 'A')}
-          onSelectB={(v) => simulateLoading(v, 'B')}
-          versionA={versionA}
-          versionB={versionB}
-          differences={differences}
-          annotations={annotations}
-          onSeek={setCurrentTime}
-        />
-      </div>
+        </div>
+      )}
 
       <Footer />
+      {isBlockingProgress && loadingState.active && (
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center">
+          <div className="w-[360px] max-w-[90vw] bg-matchbox-bg border border-matchbox-border rounded-2xl shadow-2xl p-6">
+            <div className="text-xs font-mono text-matchbox-text-dim uppercase tracking-widest mb-3">
+              {t('player.syncing')}
+            </div>
+            <div className="w-full h-2 bg-black/40 rounded-full overflow-hidden mb-4">
+              <div className="h-full bg-matchbox-accent" style={{width: `${loadingState.progress}%`}} />
+            </div>
+            <div className="flex items-baseline justify-between">
+              <div className="text-3xl font-mono font-bold text-matchbox-accent">{Math.round(loadingState.progress)}%</div>
+              <div className="text-[10px] font-mono text-matchbox-text-dim">{t('player.comparison')}</div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -300,6 +445,7 @@ export function MatchboxPage({
   i18nJson,
   i18nModuleName,
   i18nResources,
+  playerBorderColors,
   useRuntimeConfig = true,
 }: MatchboxPageProps) {
   const [runtime, setRuntime] = useState<MatchboxRuntimeConfig>(() => (useRuntimeConfig ? getMatchboxRuntimeConfig() : {}));
@@ -313,6 +459,13 @@ export function MatchboxPage({
   const effectiveModuleName = i18nModuleName ?? runtime.i18nModuleName ?? projectCode;
   const effectiveJson = i18nJson ?? runtime.i18nJson;
   const effectiveResources = {...(runtime.i18nResources ?? {}), ...(i18nResources ?? {})};
+  const effectivePlayerBorderColors = {
+    a: '#3b82f6',
+    b: '#3b82f6',
+    c: '#ef4444',
+    ...(runtime.playerBorderColors ?? {}),
+    ...(playerBorderColors ?? {}),
+  } as const;
 
   return (
     <I18nProvider
@@ -329,6 +482,7 @@ export function MatchboxPage({
         totalFrames={totalFrames}
         fetchShot={fetchShot}
         persistVersionUpdate={persistVersionUpdate}
+        playerBorderColors={effectivePlayerBorderColors}
       />
     </I18nProvider>
   );

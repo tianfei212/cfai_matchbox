@@ -40,6 +40,7 @@ interface PlayerPaneProps {
   thumbnail: string;
   videoUrl?: string;
   width: string;
+  borderColor?: string;
   isLoading: boolean;
   loadingProgress: number;
   isDraggingOver: boolean;
@@ -63,6 +64,7 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
   thumbnail,
   videoUrl,
   width,
+  borderColor,
   isLoading,
   loadingProgress,
   isDraggingOver,
@@ -91,7 +93,7 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
         isLoading ? "opacity-50" : "",
         isDraggingOver ? "bg-matchbox-accent/20 ring-2 ring-inset ring-matchbox-accent" : ""
       )}
-      style={{ width }}
+      style={{width}}
       onDrop={onDrop}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -126,6 +128,12 @@ export const PlayerPane: React.FC<PlayerPaneProps> = ({
       <AnimatePresence>
         {isLoading && <LoadingOverlay progress={loadingProgress} />}
       </AnimatePresence>
+      {borderColor && (
+        <div
+          className="absolute inset-0 pointer-events-none z-[60]"
+          style={{border: `2px solid ${borderColor}`}}
+        />
+      )}
     </div>
   );
 };

@@ -368,18 +368,33 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
                 {v.timeList.map((segment, idx) => {
                   const isSelected = selectedSegments.versionId === v.id && selectedSegments.segmentIds.includes(segment.id);
                   const showHandle = isSelected && selectedSegments.segmentIds.length === 1 && localSplitFrame !== null;
+                  const isDraggable = isSelected && selectedSegments.segmentIds.length === 1;
 
                   return (
                     <div 
                       key={segment.id}
                       onClick={(e) => handleSegmentClick(e, v.id, segment.id)}
                       onContextMenu={(e) => handleContextMenu(e, v.id, segment.id)}
+                      draggable={isDraggable}
+                      onDragStart={(e) => {
+                        if (!isDraggable) return;
+                        e.dataTransfer.setData(
+                          'segment',
+                          JSON.stringify({
+                            versionId: v.id,
+                            segmentId: segment.id,
+                            startFrame: segment.startFrame,
+                            endFrame: segment.endFrame,
+                          })
+                        );
+                        e.dataTransfer.effectAllowed = 'copy';
+                      }}
                       className={cn(
                         "h-12 border-y border-white/10 relative group/segment cursor-pointer transition-all overflow-hidden",
                         i === 0 ? "bg-matchbox-accent/20" : "bg-orange-500/20",
                         idx === 0 ? "rounded-l border-l" : "",
                         idx === v.timeList.length - 1 ? "rounded-r border-r" : "border-r border-r-white/20",
-                        isSelected ? "ring-1 ring-inset ring-white bg-white/10" : ""
+                        isSelected ? "ring-2 ring-inset ring-yellow-400 bg-yellow-400/20" : ""
                       )}
                       style={{ 
                         width: `${(segment.endFrame - segment.startFrame) * frameWidth}px`,

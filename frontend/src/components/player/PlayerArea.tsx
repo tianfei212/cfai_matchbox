@@ -13,6 +13,7 @@ interface PlayerAreaProps {
   playerRef: React.RefObject<HTMLDivElement | null>;
   versionA: Version;
   versionB: Version;
+  borderColors: { a: string; b: string; c: string };
   paneWidths: { left: number; middle: number; right: number };
   loadingState: { active: boolean; progress: number; target: 'A' | 'B' | null };
   isDraggingOver: 'A' | 'B' | null;
@@ -55,6 +56,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
   playerRef,
   versionA,
   versionB,
+  borderColors,
   paneWidths,
   loadingState,
   isDraggingOver,
@@ -193,6 +195,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           thumbnail={versionA.thumbnail}
           videoUrl={versionA.videoUrl}
           width={`${paneWidths.left}%`}
+          borderColor={borderColors.a}
           isLoading={loadingState.active && loadingState.target === 'A'}
           loadingProgress={loadingState.progress}
           isDraggingOver={isDraggingOver === 'A'}
@@ -304,6 +307,12 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
               />
             )}
           </div>
+          {borderColors.c && (
+            <div
+              className="absolute inset-0 pointer-events-none z-[60]"
+              style={{border: `2px solid ${borderColors.c}`}}
+            />
+          )}
           <div className="absolute top-4 left-4 bg-matchbox-accent/80 px-2 py-1 rounded text-[10px] font-mono text-white z-20">
             {t('player.overlay')}
           </div>
@@ -348,6 +357,7 @@ export const PlayerArea: React.FC<PlayerAreaProps> = ({
           thumbnail={versionB.thumbnail}
           videoUrl={versionB.videoUrl}
           width={`${paneWidths.right}%`}
+          borderColor={borderColors.b}
           isLoading={loadingState.active && loadingState.target === 'B'}
           loadingProgress={loadingState.progress}
           isDraggingOver={isDraggingOver === 'B'}
